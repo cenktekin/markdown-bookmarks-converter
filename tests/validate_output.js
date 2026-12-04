@@ -107,16 +107,19 @@ function validateBookmarksFile(filePath) {
             validationResults.warnings.push(`${filePath}: Üretilen dosya (DTD yorumu) işareti yok`);
         }
         
-        // HTML yapısını kontrol et - daha doğru bir yöntem
-        const allTags = (content.match(/<[^>]+>/g) || []).length;
-        const selfClosingTags = (content.match(/<[^>]+\/>/g) || []).length;
-        const closeTags = (content.match(/<\/[^>]+>/g) || []).length;
-        
-        // Açılış etiketleri = kapanış etiketleri + kendi kendini kapatan etiketler
-        const openTags = closeTags + selfClosingTags;
-        
-        if (allTags > 0 && openTags !== closeTags + selfClosingTags) {
-            validationResults.errors.push(`${filePath}: HTML yapısı bozuk (açılış/kapanış etiketleri)`);
+        // HTML yapısını kontrol et - DL aç/kapa dengesi (yuvalamalı kategoriler)
+        const dlOpen = (content.match(/<DL><p>/g) || []).length;
+        const dlClose = (content.match(/<\/DL><p>/g) || []).length;
+
+        if (dlOpen !== dlClose) {
+            validationResults.errors.push(`${filePath}: DL dengesi bozuk (${dlOpen} açık / ${dlClose} kapanış)`);
+            isValid = false;
+        }
+        console.log(`🧱 DL dengesi: ${dlOpen}/${dlClose}`);
+
+        // Netscape formatı saniye cinsinden Unix timestamp bekler (milisaniye değil)
+        if (/ADD_DATE="\d{13,}"/.test(content)) {
+            validationResults.errors.push(`${filePath}: ADD_DATE milisaniye cinsinden (Netscape saniye bekler)`);
             isValid = false;
         }
         
@@ -151,6 +154,22 @@ function validateBookmarksFile(filePath) {
 testFiles.forEach(file => {
     validateBookmarksFile(file);
 });
+
+// Regresyon: converter.js çıktısı da aynı kapıdan geçmeli (örnekler yalnız Python'u kanıtlıyordu)
+const jsSamplePath = path.join(SAMPLES_DIR, '..', 'tests', 'test_readme.md');
+if (fs.existsSync(jsSamplePath)) {
+    const converter = require('../converter.js');
+    const jsHtml = converter.processReadmeToBookmarks(
+        fs.readFileSync(jsSamplePath, 'utf8'), 'JS Gate', 'Root'
+    );
+    const jsTmp = path.join(require('os').tmpdir(), `mbc-js-gate-${process.pid}.html`);
+    fs.writeFileSync(jsTmp, jsHtml, 'utf8');
+    try {
+        validateBookmarksFile(jsTmp);
+    } finally {
+        fs.rmSync(jsTmp, { force: true });
+    }
+}
 
 // Sonuçları raporla
 console.log('\n📊 DOĞRULAMA SONUÇLARI');

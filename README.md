@@ -67,6 +67,7 @@ markdown-bookmarks-converter/
 ├── .gitattributes               # LF satır sonu normalizasyonu
 ├── samples/                     # Örnek çıktı dosyaları
 │   ├── bookmarks-latest.html
+│   ├── bookmarks.html
 │   ├── test_bookmarks.html
 │   ├── test_bookmarks2.html
 │   └── test_bookmarks_from_web.html
@@ -75,17 +76,19 @@ markdown-bookmarks-converter/
 │   ├── test_invalid_format.txt
 │   ├── test_large.md
 │   ├── test_readme.md
+│   ├── test_report.md
 │   ├── test_special_chars.md
 │   ├── browser_compatibility_test.js
 │   ├── mobile_compatibility_test.js
 │   ├── validate_output.js
+│   ├── parity_test.js
 │   ├── generate_large_test.js
 │   └── test_web_interface.js
 ├── tools/                       # Yardımcı komut satırı betikleri
 │   ├── convert_to_bookmarks.py
 │   └── fetch_readme.py
-└── logs/
-    └── fetch_readme.log
+├── .github/workflows/ci.yml     # CI: npm test + Python CLI kapısı
+└── NEXT_ACTIONS.md              # Dönüş çapası (denetim turları)
 ```
 
 ## 🛠️ Teknik Detaylar
@@ -93,7 +96,7 @@ markdown-bookmarks-converter/
 ### Python Betiği
 
 - **Girdi İşleme**: UTF-8 destekli markdown dosyası okuma
-- **Ayrıştırma**: Regex ile başlık (1–3 seviye) ve link çıkarma; başlıklar iç içe klasörlere dönüşür
+- **Ayrıştırma**: Regex ile başlık (1–6 seviye) ve link çıkarma; başlıklar iç içe klasörlere dönüşür. Kod bloklarının içindeki `#` başlıkları yoksayılır, UTF-8 BOM temizlenir
 - **Çıktı Formatı**: Netscape bookmarks standardı
 - **Hata Yönetimi**: Kapsamlı hata yakalama ve loglama
 

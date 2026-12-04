@@ -51,7 +51,7 @@ def read_markdown_file(file_path: Path) -> str:
     """Markdown dosyasını okur ve içeriğini döndürür."""
     try:
         validate_file_path(file_path, "Girdi dosyası")
-        content = file_path.read_text(encoding='utf-8')
+        content = file_path.read_text(encoding='utf-8-sig')
         logging.info(f"Dosya başarıyla okundu: {file_path}")
         return content
     except UnicodeDecodeError:
@@ -72,34 +72,43 @@ def parse_markdown_sections(content: str) -> List[Dict[str, str]]:
     Returns:
         Bölüm listesi, her bölüm {'title': başlık, 'content': içerik} formatında
     """
-    # ## ve ### başlıklarını yakala
-    section_pattern = re.compile(r'^(#{1,3})\s+(.+)$', re.MULTILINE)
-    
+    # 1–6 seviye başlıkları yakala (JS tarafıyla parite)
+    section_pattern = re.compile(r'^(#{1,6})\s+(.+)$')
+    fence_pattern = re.compile(r'^\s*```')
+
     sections = []
     current_section = None
-    current_level = 0
-    
+    in_code_block = False
+
     lines = content.split('\n')
-    
+
     for line in lines:
-        match = section_pattern.match(line)
+        stripped = line.strip()
+
+        # Kod bloklarının içindeki başlıkları yoksay (JS tarafıyla parite)
+        if fence_pattern.match(stripped):
+            in_code_block = not in_code_block
+            continue
+        if in_code_block:
+            continue
+
+        match = section_pattern.match(stripped)
         if match:
             # Yeni bölüm bulundu
             level = len(match.group(1))
             title = match.group(2).strip()
-            
+
             # Önceki bölümü kaydet
             if current_section:
                 sections.append(current_section)
-            
+
             # Yeni bölümü başlat
             current_section = {
                 'title': title,
                 'content': '',
                 'level': level
             }
-            current_level = level
-        elif current_section and line.strip():
+        elif current_section and stripped:
             # Mevcut bölüme içerik ekle
             current_section['content'] += line + '\n'
     
@@ -226,8 +235,8 @@ def write_output_file(content: str, output_path: Path) -> None:
         # Çıktı dizinini oluştur
         output_path.parent.mkdir(parents=True, exist_ok=True)
         
-        # Dosyaya yaz
-        output_path.write_text(content, encoding='utf-8')
+        # Dosyaya yaz (LF sabit — .gitattributes `eol=lf` ile uyumlu, CRLF gürültüsü yok)
+        output_path.write_text(content, encoding='utf-8', newline='\n')
         logging.info(f"Çıktı dosyası başarıyla oluşturuldu: {output_path}")
     except Exception as e:
         logging.error(f"Çıktı dosyası yazma hatası: {e}")
